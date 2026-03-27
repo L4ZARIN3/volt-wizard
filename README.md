@@ -1,7 +1,37 @@
-# Volt Wizard
+# ⚡ Volt Wizard
 
-Multi-step wizard component for **Laravel 12 + Livewire 3 + Volt** (class-based).  
+🇧🇷 [Leia em Português Brasileiro](README.pt-BR.md)
+
+[![Latest Version on Packagist](https://img.shields.io/packagist/v/volt-wizard/volt-wizard.svg?style=flat-square)](https://packagist.org/packages/volt-wizard/volt-wizard)
+[![PHP Version](https://img.shields.io/badge/php-%5E8.2-blue?style=flat-square&logo=php)](https://www.php.net/)
+[![Laravel](https://img.shields.io/badge/laravel-%5E11.0%20%7C%20%5E12.0-red?style=flat-square&logo=laravel)](https://laravel.com)
+[![Livewire](https://img.shields.io/badge/livewire-%5E3.4-pink?style=flat-square)](https://livewire.laravel.com)
+[![License](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
+
+**Multi-step wizard component for Laravel + Livewire 3 + Volt (class-based).**  
 Octane-safe, with branching paths, per-step validation, and a polished dark/light UI.
+
+---
+
+## Table of Contents
+
+- [Features](#features)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Quick Start](#quick-start)
+- [Usage Modes](#usage-modes)
+- [Step API](#step-api)
+- [Component Steps (Livewire/Volt)](#component-steps-livewirevelt)
+- [State Management](#state-management)
+- [Lifecycle Hooks](#lifecycle-hooks)
+- [Customization](#customization)
+- [Events](#events)
+- [Octane Compatibility](#octane-compatibility)
+- [Artisan Commands](#artisan-commands)
+- [Full Example](#full-example)
+- [Contributing](#contributing)
+- [Changelog](#changelog)
+- [License](#license)
 
 ---
 
@@ -516,6 +546,26 @@ examples/views/pages/wizard/
 ```
 
 Features demonstrated: branching paths, per-step validation, QR code placeholder with animated dots, review screen, custom icons and badges, debug bar.
+
+---
+
+## Contributing
+
+Contributions are welcome! Feel free to open an issue or submit a pull request.
+
+1. Fork the repository
+2. Create a feature branch (`git checkout -b feature/my-feature`)
+3. Commit your changes (`git commit -m 'Add my feature'`)
+4. Push to the branch (`git push origin feature/my-feature`)
+5. Open a Pull Request
+
+Please make sure your changes include tests where applicable and follow the existing code style.
+
+---
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md) for a full list of changes between releases.
 
 ---
 
