@@ -76,7 +76,7 @@ trait HasWizard
     public function nextLabel(): string
     {
         return $this->isLastStep()
-            ? config('volt-wizard.labels.finish', 'Finalizar')
+            ? $this->finishLabel()
             : config('volt-wizard.labels.next', 'Próximo');
     }
 
@@ -93,6 +93,11 @@ trait HasWizard
     public function closeLabel(): string
     {
         return config('volt-wizard.labels.close', 'Fechar');
+    }
+
+    public function finishLabel(): string
+    {
+        return config('volt-wizard.labels.finish', 'Finalizar');
     }
 
     public function completedTitle(): string

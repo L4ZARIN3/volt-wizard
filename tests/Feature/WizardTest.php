@@ -180,11 +180,10 @@ it('cannot proceed when required field is set back to empty', function () {
     $component = Livewire::test(TestWizard::class)
         ->set('wizardState.name', 'John');
 
-    $wizard = $component->instance();
-    expect($wizard->canProceed())->toBeTrue();
+    expect($component->instance()->canProceed())->toBeTrue();
 
     $component->set('wizardState.name', '');
-    expect($wizard->canProceed())->toBeFalse();
+    expect($component->instance()->canProceed())->toBeFalse();
 });
 
 it('can proceed when step has no rules', function () {
@@ -197,4 +196,50 @@ it('can proceed when step has no rules', function () {
     $wizard = $component->instance();
     expect($wizard->currentStepSlug)->toBe('branch-a');
     expect($wizard->canProceed())->toBeTrue();
+});
+
+/* ─── Step component state sync (wizard-state-merged) ───────────────── */
+
+it('merges state when wizard-state-merged event is received', function () {
+    Livewire::test(TestWizard::class)
+        ->dispatch('wizard-state-merged', data: ['name' => 'Synced Name'])
+        ->assertSet('wizardState.name', 'Synced Name');
+});
+
+it('sets state when wizard-state-updated event is received', function () {
+    Livewire::test(TestWizard::class)
+        ->dispatch('wizard-state-updated', key: 'name', value: 'Updated Name')
+        ->assertSet('wizardState.name', 'Updated Name');
+});
+
+it('advances to next step when wizard-step-completed event is received', function () {
+    Livewire::test(TestWizard::class)
+        ->set('wizardState.name', 'John')
+        ->dispatch('wizard-step-completed')
+        ->assertSet('currentStepSlug', 'step-two');
+});
+
+it('canProceed becomes true after wizard-state-merged fills required fields', function () {
+    $component = Livewire::test(TestWizard::class);
+    expect($component->instance()->canProceed())->toBeFalse();
+
+    $component->dispatch('wizard-state-merged', data: ['name' => 'John Doe']);
+    expect($component->instance()->canProceed())->toBeTrue();
+});
+
+/* ─── onStepChanged hook ─────────────────────────────────────────────── */
+
+it('dispatches wizard-step-changed when navigating forward', function () {
+    Livewire::test(TestWizard::class)
+        ->set('wizardState.name', 'John Doe')
+        ->call('nextStep')
+        ->assertDispatched('wizard-step-changed');
+});
+
+it('dispatches wizard-step-changed when navigating backward', function () {
+    Livewire::test(TestWizard::class)
+        ->set('wizardState.name', 'John')
+        ->call('nextStep')
+        ->call('previousStep')
+        ->assertDispatched('wizard-step-changed');
 });

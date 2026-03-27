@@ -1,0 +1,42 @@
+<?php
+
+use Livewire\Volt\Component;
+use VoltWizard\Concerns\InteractsWithWizard;
+
+/**
+ * Volt child component for a wizard step.
+ *
+ * Receives $wizardState and $wizardId from the parent wizard.
+ * Wire inputs to wizardState.* for automatic parent state sync:
+ *
+ *   wire:model.live="wizardState.name"
+ *
+ * Or call helpers for imperative sync:
+ *
+ *   $this->updateWizardState('name', $value);
+ *   $this->mergeWizardState(['name' => $value]);
+ *   $this->completeStep(); // auto-advance to next step
+ */
+new class extends Component {
+    use InteractsWithWizard;
+
+    public function mount(): void
+    {
+        // Additional mount logic here.
+        // $wizardState and $wizardId are already populated from the parent.
+    }
+}; ?>
+
+<div>
+    <div class="vw-field">
+        <label class="vw-label">DummyTitle</label>
+        <input
+            class="vw-input @error('wizardState.DummyField') vw-input--error @enderror"
+            wire:model.live="wizardState.DummyField"
+            placeholder="Digite aqui..."
+        />
+        @error('wizardState.DummyField')
+            <p class="vw-error">{{ $message }}</p>
+        @enderror
+    </div>
+</div>
