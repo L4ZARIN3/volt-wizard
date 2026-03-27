@@ -1,0 +1,14 @@
+{{-- Step: DummyTitle --}}
+<div>
+    <div class="vw-field">
+        <label class="vw-label">DummyTitle</label>
+        <input
+            class="vw-input @error('wizardState.DummyField') vw-input--error @enderror"
+            wire:model.live="wizardState.DummyField"
+            placeholder="Digite aqui..."
+        />
+        @error('wizardState.DummyField')
+            <p class="vw-error">{{ $message }}</p>
+        @enderror
+    </div>
+</div>

@@ -1,0 +1,41 @@
+{
+    "name": "volt-wizard/volt-wizard",
+    "description": "Multi-step wizard component for Laravel Livewire Volt (class-based). Octane-safe, with branching paths, validation, and a polished dark UI.",
+    "keywords": ["laravel", "livewire", "volt", "wizard", "multi-step", "form", "octane"],
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Volt Wizard",
+            "email": "dev@voltwizard.dev"
+        }
+    ],
+    "require": {
+        "php": "^8.2",
+        "illuminate/support": "^11.0|^12.0",
+        "livewire/livewire": "^3.6.1|^4.0",
+        "livewire/volt": "^1.6"
+    },
+    "require-dev": {
+        "orchestra/testbench": "^9.0|^10.0|^11.0",
+        "pestphp/pest": "^3.0|^4.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "VoltWizard\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "VoltWizard\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "VoltWizard\\VoltWizardServiceProvider"
+            ]
+        }
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true
+}

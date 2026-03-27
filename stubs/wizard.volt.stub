@@ -1,0 +1,46 @@
+<?php
+
+use Livewire\Volt\Component;
+use VoltWizard\Concerns\HasWizard;
+use VoltWizard\Step;
+
+new class extends Component {
+    use HasWizard;
+
+    public function steps(): array
+    {
+        return [
+            // Define your steps here
+            // Step::make('step-one')
+            //     ->title('First Step')
+            //     ->description('Description here')
+            //     ->view('step-one')
+            //     ->rules(['field' => 'required']),
+        ];
+    }
+
+    public function wizardTitle(): string
+    {
+        return 'My Wizard';
+    }
+
+    public function wizardSubtitle(): string
+    {
+        return 'Follow the steps to complete.';
+    }
+
+    public function initialState(): array
+    {
+        return [];
+    }
+
+    public function onComplete(array $state): void
+    {
+        // Save to database, dispatch job, redirect, etc.
+    }
+
+    public function render(): mixed
+    {
+        return $this->renderWizard();
+    }
+}; ?>
