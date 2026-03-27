@@ -132,6 +132,8 @@ trait ManagesNavigation
             return;
         }
 
+        $fromSlug = $this->currentStepSlug;
+
         // Pop the current step from history
         array_pop($this->stepHistory);
 
@@ -141,6 +143,7 @@ trait ManagesNavigation
         $step = $this->currentStep();
         $step?->fireOnEnter($this->wizardState);
 
+        $this->onStepChanged($fromSlug, $prevSlug, 'backward');
         $this->dispatch('wizard-step-changed', slug: $prevSlug, direction: 'backward');
     }
 
@@ -155,6 +158,8 @@ trait ManagesNavigation
             return;
         }
 
+        $fromSlug = $this->currentStepSlug;
+
         $this->currentStepSlug = $slug;
         $this->animDirection = $direction;
 
@@ -164,6 +169,7 @@ trait ManagesNavigation
 
         $step->fireOnEnter($this->wizardState);
 
+        $this->onStepChanged($fromSlug, $slug, $direction);
         $this->dispatch('wizard-step-changed', slug: $slug, direction: $direction);
     }
 
@@ -208,7 +214,6 @@ trait ManagesNavigation
             $this->wizardCompleted = true;
             $this->dispatch('wizard-completed', state: $this->wizardState);
         } catch (\Throwable $e) {
-            $this->wizardProcessing = false;
             $this->addError('wizard', $e->getMessage());
             $this->onError($e);
             throw $e;
@@ -247,12 +252,9 @@ trait ManagesNavigation
             $prefixedMessages["wizardState.{$field}"] = $message;
         }
 
-        try {
-            $this->validate($prefixedRules, $prefixedMessages);
-            return true;
-        } catch (\Illuminate\Validation\ValidationException $e) {
-            throw $e;
-        }
+        $this->validate($prefixedRules, $prefixedMessages);
+
+        return true;
     }
 
     /* ─── Hooks (override in your wizard) ───────────────────────────── */

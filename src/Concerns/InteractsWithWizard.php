@@ -15,12 +15,12 @@ namespace VoltWizard\Concerns;
  *   new class extends Component {
  *       use InteractsWithWizard;
  *
- *       public function mount(): void
- *       {
- *           $this->instances = Instance::all();
- *       }
+ *       // Wire inputs directly to wizardState so state is auto-synced:
+ *       // wire:model.live="wizardState.name"
  *
- *       // Use wire:poll for QR code updates, queries, etc.
+ *       // Or call helpers for imperative sync:
+ *       // $this->updateWizardState('name', $value);
+ *       // $this->mergeWizardState(['name' => $value, 'email' => $email]);
  *   };
  */
 trait InteractsWithWizard
@@ -36,47 +36,34 @@ trait InteractsWithWizard
     public string $wizardId = '';
 
     /**
-     * Automatically sync state to the parent wizard whenever any wizardState.*
-     * property changes via wire:model. This is what makes ->component() behave
-     * like ->view() for the Next button's canProceed() check.
+     * Automatically sync the full wizardState to the parent wizard whenever
+     * any wizardState.* property changes via wire:model.
      *
-     * Livewire calls updatedWizardState() (and updatedWizardStateXxx() variants)
-     * automatically after each wire:model update on the child component.
+     * Livewire v3 calls updatedWizardState() for both direct updates to
+     * $wizardState AND for nested key updates (e.g. wire:model="wizardState.name"),
+     * making this the single hook needed for complete auto-sync.
      */
     public function updatedWizardState(): void
     {
-        $this->dispatch(
-            'wizard-state-merged',
-            data: $this->wizardState,
-        )->to($this->wizardId);
+        $this->syncStateToParent();
     }
 
     /**
-     * Push a state update to the parent wizard.
-     * This dispatches an event that the wizard listens for.
+     * Push a single state value to the parent wizard.
      */
     public function updateWizardState(string $key, mixed $value): void
     {
         $this->wizardState[$key] = $value;
-
-        $this->dispatch(
-            'wizard-state-updated',
-            key: $key,
-            value: $value,
-        )->to($this->wizardId);
+        $this->syncStateToParent();
     }
 
     /**
-     * Push multiple state updates to the parent wizard.
+     * Merge multiple state values into the parent wizard state.
      */
     public function mergeWizardState(array $data): void
     {
         $this->wizardState = array_merge($this->wizardState, $data);
-
-        $this->dispatch(
-            'wizard-state-merged',
-            data: $data,
-        )->to($this->wizardId);
+        $this->syncStateToParent();
     }
 
     /**
@@ -86,8 +73,26 @@ trait InteractsWithWizard
      */
     public function completeStep(): void
     {
+        if ($this->wizardId === '') {
+            return;
+        }
+
+        $this->dispatch('wizard-step-completed')->to($this->wizardId);
+    }
+
+    /**
+     * Dispatch the current wizardState to the parent wizard component.
+     * Used internally by updatedWizardState(), updateWizardState(), and mergeWizardState().
+     */
+    protected function syncStateToParent(): void
+    {
+        if ($this->wizardId === '') {
+            return;
+        }
+
         $this->dispatch(
-            'wizard-step-completed',
+            'wizard-state-merged',
+            data: $this->wizardState,
         )->to($this->wizardId);
     }
 }

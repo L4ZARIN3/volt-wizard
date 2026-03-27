@@ -33,19 +33,17 @@
 
         {{-- Next / Finish --}}
         @if ($actions['next'] ?? false)
+            @php
+                $nextDisabled = $processing || !$canProceed;
+                $nextClass = $nextDisabled
+                    ? 'bg-gray-300 dark:bg-gray-600 cursor-not-allowed shadow-none'
+                    : 'bg-blue-600 hover:bg-blue-700 shadow-lg shadow-blue-600/20 active:scale-95';
+            @endphp
             <button
                 type="button"
                 wire:click="nextStep"
-                @if ($processing || !$canProceed) disabled @endif
-                x-data="{
-                    get isDisabled() {
-                        return {{ ($processing || !$canProceed) ? 'true' : 'false' }};
-                    }
-                }"
-                class="relative px-8 py-3 text-sm font-extrabold rounded-2xl text-white transition-all flex items-center justify-center gap-2 overflow-hidden min-w-[120px]"
-                :class="isDisabled
-                    ? 'bg-gray-300 dark:bg-gray-600 cursor-not-allowed shadow-none'
-                    : 'bg-blue-600 hover:bg-blue-700 shadow-lg shadow-blue-600/20 active:scale-95'"
+                @if ($nextDisabled) disabled @endif
+                class="relative px-8 py-3 text-sm font-extrabold rounded-2xl text-white transition-all flex items-center justify-center gap-2 overflow-hidden min-w-[120px] {{ $nextClass }}"
             >
                 {{-- Spinner --}}
                 <svg
