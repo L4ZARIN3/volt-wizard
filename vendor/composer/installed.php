@@ -1,9 +1,9 @@
 <?php return array(
     'root' => array(
         'name' => 'volt-wizard/volt-wizard',
-        'pretty_version' => 'dev-copilot/fix-component-not-found-exception',
-        'version' => 'dev-copilot/fix-component-not-found-exception',
-        'reference' => 'ecc7a4cf5037269704da6d7cc5056a2286a0b992',
+        'pretty_version' => 'dev-copilot/fix-next-button-disabled-state',
+        'version' => 'dev-copilot/fix-next-button-disabled-state',
+        'reference' => 'e7096d41acb3b916abba8f7a12b354a4c06215ef',
         'type' => 'library',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -1494,9 +1494,9 @@
             'dev_requirement' => false,
         ),
         'volt-wizard/volt-wizard' => array(
-            'pretty_version' => 'dev-copilot/fix-component-not-found-exception',
-            'version' => 'dev-copilot/fix-component-not-found-exception',
-            'reference' => 'ecc7a4cf5037269704da6d7cc5056a2286a0b992',
+            'pretty_version' => 'dev-copilot/fix-next-button-disabled-state',
+            'version' => 'dev-copilot/fix-next-button-disabled-state',
+            'reference' => 'e7096d41acb3b916abba8f7a12b354a4c06215ef',
             'type' => 'library',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),
