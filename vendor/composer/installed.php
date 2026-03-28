@@ -1,9 +1,9 @@
 <?php return array(
     'root' => array(
         'name' => 'volt-wizard/volt-wizard',
-        'pretty_version' => 'dev-copilot/fix-next-button-disabled-state',
-        'version' => 'dev-copilot/fix-next-button-disabled-state',
-        'reference' => 'e7096d41acb3b916abba8f7a12b354a4c06215ef',
+        'pretty_version' => 'dev-copilot/refactor-package-button-functionality',
+        'version' => 'dev-copilot/refactor-package-button-functionality',
+        'reference' => '1453df47a90774f2a30fb4722004d50d6200041f',
         'type' => 'library',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -1494,9 +1494,9 @@
             'dev_requirement' => false,
         ),
         'volt-wizard/volt-wizard' => array(
-            'pretty_version' => 'dev-copilot/fix-next-button-disabled-state',
-            'version' => 'dev-copilot/fix-next-button-disabled-state',
-            'reference' => 'e7096d41acb3b916abba8f7a12b354a4c06215ef',
+            'pretty_version' => 'dev-copilot/refactor-package-button-functionality',
+            'version' => 'dev-copilot/refactor-package-button-functionality',
+            'reference' => '1453df47a90774f2a30fb4722004d50d6200041f',
             'type' => 'library',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),
