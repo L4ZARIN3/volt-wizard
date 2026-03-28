@@ -77,7 +77,9 @@ trait InteractsWithWizard
             return;
         }
 
-        $this->dispatch('wizard-step-completed')->to($this->wizardId);
+        $this->dispatch('wizard-child-step-completed',
+            wizardId: $this->wizardId,
+        );
     }
 
     /**
@@ -90,11 +92,11 @@ trait InteractsWithWizard
             return;
         }
 
-        $this->dispatch(
-            'wizard-state-merged',
-            data: $this->wizardState,
-        )->to($this->wizardId);
-
-        $this->dispatch('wizard-state-sync-browser', wizardId: $this->wizardId);
+        // Dispatch a browser event. The parent wizard's Alpine listener will
+        // pick this up and call the appropriate $wire method.
+        $this->dispatch('wizard-child-state-changed',
+            wizardId: $this->wizardId,
+            state: $this->wizardState,
+        );
     }
 }
