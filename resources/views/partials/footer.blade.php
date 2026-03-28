@@ -31,7 +31,7 @@
                 wire:click="nextStep"
                 wire:loading.attr="disabled"
                 wire:loading.class="vw-btn--loading"
-                @if ($processing || !$canProceed) disabled @endif
+                {{ ($processing || !$canProceed) ? 'disabled' : '' }}
             >
                 <span wire:loading.remove wire:target="nextStep">
                     {{ $wizard->nextLabel() }}

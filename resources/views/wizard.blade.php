@@ -11,9 +11,24 @@
     @else
         <div class="volt-wizard"
              wire:key="wizard-shell"
-             x-data
-             @wizard-child-state-changed.window="if ($event.detail?.wizardId === $wire.id) $wire.onStepStateMerged($event.detail.state ?? {})"
-             @wizard-child-step-completed.window="if ($event.detail?.wizardId === $wire.id) $wire.onStepCompleted()">
+             x-data="{
+                 extractDetail(event) {
+                     const detail = event.detail;
+                     return Array.isArray(detail) ? detail[0] : detail;
+                 }
+             }"
+             @wizard-child-state-changed.window="
+                 const detail = extractDetail($event);
+                 if (detail && detail.wizardId === $wire.id) {
+                     $wire.call('onStepStateMerged', detail.state || {});
+                 }
+             "
+             @wizard-child-step-completed.window="
+                 const detail = extractDetail($event);
+                 if (detail && detail.wizardId === $wire.id) {
+                     $wire.call('onStepCompleted');
+                 }
+             ">
 
             {{-- Header --}}
             @include('volt-wizard::partials.header')
