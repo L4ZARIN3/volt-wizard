@@ -12,7 +12,8 @@
         <div class="volt-wizard"
              wire:key="wizard-shell"
              x-data
-             @wizard-state-sync-browser.window="if ($event.detail?.wizardId === $wire.id) $wire.$refresh()">
+             @wizard-child-state-changed.window="if ($event.detail?.wizardId === $wire.id) $wire.onStepStateMerged($event.detail.state ?? {})"
+             @wizard-child-step-completed.window="if ($event.detail?.wizardId === $wire.id) $wire.onStepCompleted()">
 
             {{-- Header --}}
             @include('volt-wizard::partials.header')
