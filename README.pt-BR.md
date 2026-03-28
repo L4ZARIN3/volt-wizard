@@ -306,8 +306,9 @@ Para steps que precisam de ciclo de vida próprio — polling, operações assí
 ```php
 Step::make('emulator-connect')
     ->title('Conectar')
-    ->component('user.whatsapp.steps.emulator-config') // Livewire/Volt component name
-    ->rules(['instance_name' => 'required']),
+    ->component('user.whatsapp.steps.emulator-config'), // Livewire/Volt component name
+    // Note: validation is handled by stepRules() in the child component.
+    // ->rules() here is optional for component steps.
 ```
 
 ### Criando um step como componente
@@ -326,9 +327,17 @@ new class extends Component {
 
     // wizardState and wizardId are injected as props by the wizard
 
-    public function render(): mixed
+    public function stepRules(): array
     {
-        return view('user.whatsapp.steps.emulator-config');
+        return [
+            'instance_name' => 'required|min:3',
+        ];
+    }
+
+    public function mount(): void
+    {
+        // Initial validation to set button state correctly
+        $this->validateStep();
     }
 };
 ```
@@ -350,11 +359,32 @@ new class extends Component {
 </div>
 ```
 
-> **Importante:** sempre use `wire:model.live` (não `wire:model.defer`) em steps como componente para que as mudanças de estado sejam sincronizadas com o wizard pai em tempo real. A trait `InteractsWithWizard` se conecta ao método `updatedWizardState()` do ciclo de vida do Livewire e despacha automaticamente um evento `wizard-state-merged` para o pai a cada alteração — isso é o que mantém o estado do botão **Próximo** reativo.
+> **Importante:** sempre use `wire:model.live` (não `wire:model.defer`) em steps como componente para que as mudanças de estado sejam sincronizadas com o wizard pai em tempo real. A trait `InteractsWithWizard` se conecta ao método `updatedWizardState()` do ciclo de vida do Livewire e despacha automaticamente os eventos `wizard-child-state-changed` (para sincronizar o estado) e `wizard-child-can-proceed` (para habilitar/desabilitar o botão Próximo) para o pai a cada alteração. Se o seu componente definir `stepRules()`, a validação é executada automaticamente a cada mudança e o botão Próximo só é desbloqueado quando todas as regras passam.
 
 ### Métodos disponíveis dentro de um step como componente
 
 ```php
+// Define validation rules (override in your component)
+public function stepRules(): array
+{
+    return ['instance_name' => 'required|min:3'];
+}
+
+// Custom validation messages (optional override)
+public function stepMessages(): array
+{
+    return ['instance_name.required' => 'Instance name is required.'];
+}
+
+// Manually validate and unlock/lock the Next button
+$this->validateStep();
+
+// Manually unlock the Next button (e.g. after async operation completes)
+$this->unlockStep();
+
+// Manually lock the Next button
+$this->lockStep();
+
 // Sync a single field to the parent wizard
 $this->updateWizardState('instance_name', 'WhatsApp Vendas');
 
@@ -372,6 +402,7 @@ $this->completeStep();
 | Renderizado como | `@include` dentro do wizard | `@livewire()` independente |
 | Ciclo de vida próprio | ❌ compartilha o do pai | ✅ mount, poll, events |
 | Alvo do Wire:model | `$wizardState` do pai diretamente | cópia local, sincronizada via eventos |
+| Validação | `->rules()` na definição do Step | `stepRules()` no componente filho |
 | Indicado para | formulários simples | polling, async, QR codes, uploads |
 
 ---
