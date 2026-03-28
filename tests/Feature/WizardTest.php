@@ -227,6 +227,25 @@ it('canProceed becomes true after wizard-state-merged fills required fields', fu
     expect($component->instance()->canProceed())->toBeTrue();
 });
 
+/* ─── onStepStateMerged via $wire.call() (browser event bridge) ──────── */
+
+it('onStepStateMerged called directly updates state and enables canProceed', function () {
+    $component = Livewire::test(TestWizard::class);
+    expect($component->instance()->canProceed())->toBeFalse();
+
+    // Simulate what Alpine does: $wire.call('onStepStateMerged', state)
+    $component->call('onStepStateMerged', ['name' => 'John Doe']);
+    expect($component->instance()->canProceed())->toBeTrue();
+    expect($component->instance()->wizardState['name'])->toBe('John Doe');
+});
+
+it('onStepCompleted called directly advances to next step', function () {
+    Livewire::test(TestWizard::class)
+        ->set('wizardState.name', 'John')
+        ->call('onStepCompleted')
+        ->assertSet('currentStepSlug', 'step-two');
+});
+
 /* ─── onStepChanged hook ─────────────────────────────────────────────── */
 
 it('dispatches wizard-step-changed when navigating forward', function () {
