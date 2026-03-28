@@ -11,6 +11,9 @@ use VoltWizard\Concerns\InteractsWithWizard;
  *
  *   wire:model.live="wizardState.name"
  *
+ * Define stepRules() to control when the "Next" button is unlocked.
+ * Validation runs automatically on every state change.
+ *
  * Or call helpers for imperative sync:
  *
  *   $this->updateWizardState('name', $value);
@@ -20,10 +23,22 @@ use VoltWizard\Concerns\InteractsWithWizard;
 new class extends Component {
     use InteractsWithWizard;
 
+    /**
+     * Define rules that must pass to unlock the "Next" button.
+     */
+    public function stepRules(): array
+    {
+        return [
+            'DummyField' => 'required',
+        ];
+    }
+
     public function mount(): void
     {
         // Additional mount logic here.
         // $wizardState and $wizardId are already populated from the parent.
+        // Initial validation runs to set the correct button state.
+        $this->validateStep();
     }
 }; ?>
 
