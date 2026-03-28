@@ -26,6 +26,15 @@ trait ManagesNavigation
      */
     public string $animDirection = '';
 
+    /**
+     * Whether the current step has been unlocked by a child component.
+     *
+     * For component-based steps that manage their own validation,
+     * this flag is set to true when the child emits 'wizard-step-can-proceed'.
+     * It is reset to false on every step change.
+     */
+    public bool $stepCanProceed = false;
+
     /* ─── Listeners for step components ─────────────────────────────── */
 
     /**
@@ -56,11 +65,24 @@ trait ManagesNavigation
         $this->nextStep();
     }
 
+    /**
+     * A child component signals that its local rules passed.
+     * Unlocks the "Next" button in the parent wizard.
+     */
+    #[\Livewire\Attributes\On('wizard-step-can-proceed')]
+    public function onStepCanProceed(bool $canProceed = true): void
+    {
+        $this->stepCanProceed = $canProceed;
+    }
+
     /* ─── Navigation actions ────────────────────────────────────────── */
 
     /**
-     * Check if the current step's required fields are filled.
-     * Used by the view to disable/enable the "Next" button reactively.
+     * Check if the current step allows proceeding.
+     *
+     * For component-based steps without wizard-level rules, the child
+     * component controls this via the 'wizard-step-can-proceed' event.
+     * For view-based steps, required fields from the step's rules are checked.
      */
     public function canProceed(): bool
     {
@@ -68,6 +90,11 @@ trait ManagesNavigation
 
         if (! $step) {
             return false;
+        }
+
+        // Component steps without wizard-level rules: defer to stepCanProceed
+        if ($step->isComponent() && empty($step->getRules())) {
+            return $this->stepCanProceed;
         }
 
         $requiredFields = $step->getRequiredFields();
@@ -139,6 +166,7 @@ trait ManagesNavigation
 
         $this->currentStepSlug = $prevSlug;
         $this->animDirection = 'backward';
+        $this->stepCanProceed = false;
 
         $step = $this->currentStep();
         $step?->fireOnEnter($this->wizardState);
@@ -162,6 +190,7 @@ trait ManagesNavigation
 
         $this->currentStepSlug = $slug;
         $this->animDirection = $direction;
+        $this->stepCanProceed = false;
 
         if ($direction === 'forward') {
             $this->stepHistory[] = $slug;
@@ -192,6 +221,7 @@ trait ManagesNavigation
         $this->stepHistory = [];
         $this->wizardCompleted = false;
         $this->wizardProcessing = false;
+        $this->stepCanProceed = false;
         $this->animDirection = '';
         $this->resetValidation();
 
@@ -226,6 +256,9 @@ trait ManagesNavigation
 
     /**
      * Validate the current step's fields.
+     *
+     * For component-based steps without wizard-level rules, validation
+     * is handled by the child component itself — we trust stepCanProceed.
      */
     protected function validateCurrentStep(): bool
     {
@@ -236,6 +269,11 @@ trait ManagesNavigation
         }
 
         $rules = $step->getRules();
+
+        // Component steps without wizard-level rules: child already validated
+        if ($step->isComponent() && empty($rules)) {
+            return true;
+        }
 
         if (empty($rules)) {
             return true;

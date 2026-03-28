@@ -5,6 +5,8 @@ use VoltWizard\Step;
 use VoltWizard\Tests\Fixtures\TestWizard;
 use VoltWizard\Tests\Fixtures\BranchingWizard;
 
+use VoltWizard\Tests\Fixtures\ComponentStepWizard;
+
 /* ─── Basic navigation ──────────────────────────────────────────────── */
 
 it('renders the wizard and shows first step', function () {
@@ -261,4 +263,114 @@ it('dispatches wizard-step-changed when navigating backward', function () {
         ->call('nextStep')
         ->call('previousStep')
         ->assertDispatched('wizard-step-changed');
+});
+
+/* ─── stepCanProceed (child component unlock) ───────────────────────── */
+
+it('stepCanProceed defaults to false', function () {
+    $component = Livewire::test(TestWizard::class);
+
+    expect($component->instance()->stepCanProceed)->toBeFalse();
+});
+
+it('onStepCanProceed unlocks the button', function () {
+    $component = Livewire::test(TestWizard::class);
+
+    $component->call('onStepCanProceed', true);
+    expect($component->instance()->stepCanProceed)->toBeTrue();
+});
+
+it('onStepCanProceed locks the button when false', function () {
+    $component = Livewire::test(TestWizard::class);
+
+    $component->call('onStepCanProceed', true);
+    expect($component->instance()->stepCanProceed)->toBeTrue();
+
+    $component->call('onStepCanProceed', false);
+    expect($component->instance()->stepCanProceed)->toBeFalse();
+});
+
+it('stepCanProceed resets to false on step change', function () {
+    $component = Livewire::test(TestWizard::class)
+        ->set('wizardState.name', 'John');
+
+    $component->call('onStepCanProceed', true);
+    expect($component->instance()->stepCanProceed)->toBeTrue();
+
+    $component->call('nextStep');
+    expect($component->instance()->stepCanProceed)->toBeFalse();
+});
+
+it('stepCanProceed resets to false on previousStep', function () {
+    $component = Livewire::test(TestWizard::class)
+        ->set('wizardState.name', 'John')
+        ->call('nextStep');
+
+    $component->call('onStepCanProceed', true);
+    expect($component->instance()->stepCanProceed)->toBeTrue();
+
+    $component->call('previousStep');
+    expect($component->instance()->stepCanProceed)->toBeFalse();
+});
+
+it('stepCanProceed resets to false on resetWizard', function () {
+    $component = Livewire::test(TestWizard::class);
+
+    $component->call('onStepCanProceed', true);
+    expect($component->instance()->stepCanProceed)->toBeTrue();
+
+    $component->call('resetWizard');
+    expect($component->instance()->stepCanProceed)->toBeFalse();
+});
+
+it('wizard-step-can-proceed event unlocks button', function () {
+    $component = Livewire::test(TestWizard::class);
+
+    $component->dispatch('wizard-step-can-proceed', canProceed: true);
+    expect($component->instance()->stepCanProceed)->toBeTrue();
+});
+
+it('wizard-step-can-proceed event locks button', function () {
+    $component = Livewire::test(TestWizard::class);
+
+    $component->dispatch('wizard-step-can-proceed', canProceed: true);
+    expect($component->instance()->stepCanProceed)->toBeTrue();
+
+    $component->dispatch('wizard-step-can-proceed', canProceed: false);
+    expect($component->instance()->stepCanProceed)->toBeFalse();
+});
+
+/* ─── Component step canProceed (defers to stepCanProceed) ───────────── */
+
+it('component step without rules defaults canProceed to false', function () {
+    // Test the canProceed logic directly with a step that is a component
+    // without wizard-level rules. canProceed should defer to stepCanProceed.
+    $wizard = new ComponentStepWizard();
+    $wizard->mount();
+
+    $step = $wizard->currentStep();
+    expect($step->isComponent())->toBeTrue();
+    expect($step->getRules())->toBe([]);
+    expect($wizard->canProceed())->toBeFalse();
+});
+
+it('component step canProceed becomes true after stepCanProceed is set', function () {
+    $wizard = new ComponentStepWizard();
+    $wizard->mount();
+
+    expect($wizard->canProceed())->toBeFalse();
+
+    $wizard->stepCanProceed = true;
+    expect($wizard->canProceed())->toBeTrue();
+});
+
+it('component step canProceed reverts to false after stepCanProceed is unset', function () {
+    $wizard = new ComponentStepWizard();
+    $wizard->mount();
+
+    $wizard->stepCanProceed = true;
+    expect($wizard->canProceed())->toBeTrue();
+
+    $wizard->stepCanProceed = false;
+    expect($wizard->canProceed())->toBeFalse();
 });
