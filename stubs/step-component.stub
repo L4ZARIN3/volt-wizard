@@ -37,6 +37,7 @@ new class extends Component {
     {
         // Additional mount logic here.
         // $wizardState and $wizardId are already populated from the parent.
+        // Initial validation runs to set the correct button state.
         $this->validateStep();
     }
 }; ?>
