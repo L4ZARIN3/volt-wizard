@@ -94,5 +94,7 @@ trait InteractsWithWizard
             'wizard-state-merged',
             data: $this->wizardState,
         )->to($this->wizardId);
+
+        $this->dispatch('wizard-state-sync-browser', wizardId: $this->wizardId);
     }
 }

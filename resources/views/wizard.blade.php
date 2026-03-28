@@ -9,7 +9,10 @@
     @if ($completed)
         @include('volt-wizard::partials.completed')
     @else
-        <div class="volt-wizard" wire:key="wizard-shell">
+        <div class="volt-wizard"
+             wire:key="wizard-shell"
+             x-data
+             @wizard-state-sync-browser.window="if ($event.detail?.wizardId === $wire.id) $wire.$refresh()">
 
             {{-- Header --}}
             @include('volt-wizard::partials.header')
