@@ -284,7 +284,7 @@ trait ManagesNavigation
 
         $rules = $step->getRules();
 
-        if ($rules === [] || ($step->isComponent() && $rules === [])) {
+        if ($rules === []) {
             return true;
         }
 
