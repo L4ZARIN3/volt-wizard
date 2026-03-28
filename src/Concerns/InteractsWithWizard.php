@@ -7,41 +7,47 @@ namespace VoltWizard\Concerns;
 use Illuminate\Support\Facades\Validator;
 
 /**
- * Use this trait in Livewire/Volt components that act as wizard steps.
+ * Trait for Livewire/Volt components that act as individual wizard steps.
  *
- * The step component receives 'wizardState' and 'wizardId' as props
- * from the parent wizard, and can push state updates back via events.
+ * The parent wizard passes `wizardState` and `wizardId` as component props.
+ * This trait provides helpers to push state changes back to the parent,
+ * validate local rules, and control the "Next" button.
  *
- * Define validation rules in your component by overriding stepRules():
+ * Communication happens through browser events that the Alpine listener
+ * in the wizard Blade template intercepts and routes to the correct
+ * parent wizard instance (filtered by `wizardId`).
  *
- *   public function stepRules(): array
- *   {
- *       return ['name' => 'required|min:2', 'email' => 'required|email'];
- *   }
+ * Usage in a Volt component:
  *
- * Call $this->validateStep() to validate and auto-unlock the Next button:
+ *   new class extends Component {
+ *       use InteractsWithWizard;
  *
- *   public function updatedWizardState(): void
- *   {
- *       $this->syncStateToParent();
- *       $this->validateStep();
- *   }
+ *       public function stepRules(): array
+ *       {
+ *           return ['name' => 'required|min:2'];
+ *       }
+ *   };
  */
 trait InteractsWithWizard
 {
     /**
-     * State from the parent wizard. Passed as prop.
+     * Snapshot of the parent wizard's state, passed as a component prop.
+     *
+     * Bind inputs with `wire:model.live="wizardState.fieldName"`.
+     *
+     * @var array<string, mixed>
      */
     public array $wizardState = [];
 
     /**
-     * The parent wizard's Livewire component ID.
+     * Livewire component ID of the parent wizard.
      */
     public string $wizardId = '';
 
+    /* ─── Overridable rule definitions ──────────────────────────────── */
+
     /**
-     * Validation rules for this step.
-     * Override this method to define rules that unlock the "Next" button.
+     * Validation rules that must pass to unlock the "Next" button.
      *
      * @return array<string, mixed>
      */
@@ -51,7 +57,7 @@ trait InteractsWithWizard
     }
 
     /**
-     * Custom validation messages for this step.
+     * Custom validation messages for this step's rules.
      *
      * @return array<string, string>
      */
@@ -60,11 +66,12 @@ trait InteractsWithWizard
         return [];
     }
 
+    /* ─── Automatic state sync on wire:model changes ────────────────── */
+
     /**
-     * Automatically sync the full wizardState to the parent wizard whenever
-     * any wizardState.* property changes via wire:model.
-     *
-     * Also validates the step rules and emits unlock/lock accordingly.
+     * Livewire lifecycle hook: fires whenever any `wizardState.*` property
+     * is updated via `wire:model.live`. Syncs the full state to the parent
+     * and re-evaluates the step's validation rules.
      */
     public function updatedWizardState(): void
     {
@@ -72,11 +79,11 @@ trait InteractsWithWizard
         $this->validateStep();
     }
 
+    /* ─── Validation ────────────────────────────────────────────────── */
+
     /**
-     * Validate this step's rules against the current wizardState.
-     *
-     * If validation passes, the "Next" button in the parent is unlocked.
-     * If validation fails, the button is locked.
+     * Run this step's rules against `wizardState`. If they pass the
+     * "Next" button is unlocked; otherwise it is locked.
      *
      * @return bool Whether validation passed.
      */
@@ -84,26 +91,33 @@ trait InteractsWithWizard
     {
         $rules = $this->stepRules();
 
-        if (empty($rules)) {
-            // No rules means always valid — unlock the button
+        if ($rules === []) {
             $this->unlockStep();
+
             return true;
         }
 
-        $validator = Validator::make($this->wizardState, $rules, $this->stepMessages());
+        $result = Validator::make(
+            $this->wizardState,
+            $rules,
+            $this->stepMessages(),
+        );
 
-        if ($validator->passes()) {
+        if ($result->passes()) {
             $this->unlockStep();
+
             return true;
         }
 
         $this->lockStep();
+
         return false;
     }
 
+    /* ─── Button control ────────────────────────────────────────────── */
+
     /**
-     * Signal the parent wizard that this step is ready to proceed.
-     * Unlocks the "Next" button.
+     * Tell the parent wizard that this step is ready to proceed.
      */
     public function unlockStep(): void
     {
@@ -118,8 +132,7 @@ trait InteractsWithWizard
     }
 
     /**
-     * Signal the parent wizard that this step is NOT ready to proceed.
-     * Locks the "Next" button.
+     * Tell the parent wizard that this step is NOT ready to proceed.
      */
     public function lockStep(): void
     {
@@ -133,8 +146,10 @@ trait InteractsWithWizard
         );
     }
 
+    /* ─── Imperative state helpers ──────────────────────────────────── */
+
     /**
-     * Push a single state value to the parent wizard.
+     * Set a single field in `wizardState`, sync to parent, and re-validate.
      */
     public function updateWizardState(string $key, mixed $value): void
     {
@@ -144,7 +159,7 @@ trait InteractsWithWizard
     }
 
     /**
-     * Merge multiple state values into the parent wizard state.
+     * Merge multiple values into `wizardState`, sync, and re-validate.
      */
     public function mergeWizardState(array $data): void
     {
@@ -154,9 +169,8 @@ trait InteractsWithWizard
     }
 
     /**
-     * Notify the parent wizard that this step is "done"
-     * (e.g., QR code scanned, file uploaded, external process completed).
-     * The wizard will call nextStep() automatically.
+     * Signal the parent that this step is done (e.g. external process finished).
+     * The wizard will automatically advance to the next step.
      */
     public function completeStep(): void
     {
@@ -169,9 +183,13 @@ trait InteractsWithWizard
         );
     }
 
+    /* ─── Internal ──────────────────────────────────────────────────── */
+
     /**
-     * Dispatch the current wizardState to the parent wizard component.
-     * Used internally by updatedWizardState(), updateWizardState(), and mergeWizardState().
+     * Push the current `wizardState` to the parent wizard via a browser event.
+     *
+     * The Alpine bridge in the wizard Blade template picks this up,
+     * checks that `wizardId` matches, and calls `$wire.call('onStepStateMerged', state)`.
      */
     protected function syncStateToParent(): void
     {
@@ -179,8 +197,6 @@ trait InteractsWithWizard
             return;
         }
 
-        // Dispatch a browser event. The parent wizard's Alpine listener will
-        // pick this up and call the appropriate $wire method.
         $this->dispatch('wizard-child-state-changed',
             wizardId: $this->wizardId,
             state: $this->wizardState,

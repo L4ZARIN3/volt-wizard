@@ -6,35 +6,49 @@ namespace VoltWizard\Concerns;
 
 use VoltWizard\Step;
 
+/**
+ * Step registry and resolution logic.
+ *
+ * Provides methods to query the step list, resolve the current/next/previous
+ * step, and calculate progress. Every public property is serialized by
+ * Livewire between requests — no static state is involved.
+ */
 trait ManagesSteps
 {
     /**
-     * Current step slug. Serialized by Livewire — Octane-safe.
+     * Slug of the step the user is currently viewing.
      */
     public string $currentStepSlug = '';
 
     /**
-     * Define wizard steps. Must be implemented by the concrete wizard.
+     * Return the full list of steps that make up this wizard.
      *
      * @return Step[]
      */
     abstract public function steps(): array;
 
+    /* ─── Step queries ──────────────────────────────────────────────── */
+
     /**
-     * Get all steps that should be visible given the current state.
+     * Steps that are visible given the current state.
      *
      * @return Step[]
      */
     public function activeSteps(): array
     {
-        return collect($this->steps())
-            ->filter(fn (Step $step) => $step->shouldShow($this->wizardState))
-            ->values()
-            ->all();
+        $visible = [];
+
+        foreach ($this->steps() as $step) {
+            if ($step->shouldShow($this->wizardState)) {
+                $visible[] = $step;
+            }
+        }
+
+        return $visible;
     }
 
     /**
-     * Get the currently active step definition.
+     * The Step object for the current slug, or null if unresolvable.
      */
     public function currentStep(): ?Step
     {
@@ -42,24 +56,29 @@ trait ManagesSteps
     }
 
     /**
-     * Find a step by its slug (searches all defined steps, not just active ones).
+     * Look up a step by slug across ALL defined steps (not just active ones).
      */
     public function findStep(string $slug): ?Step
     {
-        return collect($this->steps())
-            ->first(fn (Step $step) => $step->getSlug() === $slug);
+        foreach ($this->steps() as $step) {
+            if ($step->getSlug() === $slug) {
+                return $step;
+            }
+        }
+
+        return null;
     }
 
+    /* ─── Progress ──────────────────────────────────────────────────── */
+
     /**
-     * Get the index (1-based) of the current step within active steps.
+     * 1-based index of the current step within the active step list.
      */
     public function currentStepIndex(): int
     {
-        $steps = $this->activeSteps();
-
-        foreach ($steps as $i => $step) {
+        foreach ($this->activeSteps() as $index => $step) {
             if ($step->getSlug() === $this->currentStepSlug) {
-                return $i + 1;
+                return $index + 1;
             }
         }
 
@@ -67,7 +86,7 @@ trait ManagesSteps
     }
 
     /**
-     * Get total count of active steps.
+     * How many steps are currently active.
      */
     public function totalSteps(): int
     {
@@ -75,7 +94,7 @@ trait ManagesSteps
     }
 
     /**
-     * Get progress percentage (0–100).
+     * Progress as an integer percentage (0 – 100).
      */
     public function progressPercent(): int
     {
@@ -89,7 +108,7 @@ trait ManagesSteps
     }
 
     /**
-     * Check if the current step is the first active step.
+     * Is the current step the first active step?
      */
     public function isFirstStep(): bool
     {
@@ -97,45 +116,51 @@ trait ManagesSteps
     }
 
     /**
-     * Check if the current step is the last active step.
+     * Is the current step the last active step?
      */
     public function isLastStep(): bool
     {
         return $this->currentStepIndex() === $this->totalSteps();
     }
 
+    /* ─── Next / previous resolution ────────────────────────────────── */
+
     /**
-     * Get the next step slug based on resolution logic.
+     * Determine the slug of the step that should come after the current one.
+     *
+     * Resolution order:
+     *  1. The step's own resolver or hard-wired nextStep (if the target is visible).
+     *  2. The next step in the active sequence.
+     *  3. null (we are on the last step).
      */
     public function resolveNextStepSlug(): ?string
     {
         $current = $this->currentStep();
 
-        if (! $current) {
+        if ($current === null) {
             return null;
         }
 
-        // 1. Try the step's own resolver / fixed nextStep
-        $resolved = $current->resolveNextStep($this->wizardState);
+        $explicit = $current->resolveNextStep($this->wizardState);
 
-        if ($resolved) {
-            // Verify the resolved step exists and is visible
-            $target = $this->findStep($resolved);
-            if ($target && $target->shouldShow($this->wizardState)) {
-                return $resolved;
+        if ($explicit !== null) {
+            $target = $this->findStep($explicit);
+
+            if ($target !== null && $target->shouldShow($this->wizardState)) {
+                return $explicit;
             }
         }
 
-        // 2. Fall back to the next active step in sequence
-        $active = $this->activeSteps();
-        $found  = false;
+        // Fall through to the next step in natural order.
+        $passedCurrent = false;
 
-        foreach ($active as $step) {
-            if ($found) {
+        foreach ($this->activeSteps() as $step) {
+            if ($passedCurrent) {
                 return $step->getSlug();
             }
+
             if ($step->getSlug() === $this->currentStepSlug) {
-                $found = true;
+                $passedCurrent = true;
             }
         }
 
@@ -143,29 +168,35 @@ trait ManagesSteps
     }
 
     /**
-     * Get the previous step slug from navigation history.
+     * Determine the slug of the previous step from navigation history.
      */
     public function resolvePreviousStepSlug(): ?string
     {
-        if (count($this->stepHistory) <= 1) {
+        $historyLength = count($this->stepHistory);
+
+        if ($historyLength <= 1) {
             return null;
         }
 
-        return $this->stepHistory[count($this->stepHistory) - 2] ?? null;
+        return $this->stepHistory[$historyLength - 2] ?? null;
     }
 
+    /* ─── Initialization ────────────────────────────────────────────── */
+
     /**
-     * Ensure the wizard is initialized with the first step.
+     * Set the current step to the first active one if not already set.
      */
     protected function initializeStep(): void
     {
-        if ($this->currentStepSlug === '') {
-            $active = $this->activeSteps();
+        if ($this->currentStepSlug !== '') {
+            return;
+        }
 
-            if (count($active) > 0) {
-                $this->currentStepSlug = $active[0]->getSlug();
-                $this->stepHistory = [$this->currentStepSlug];
-            }
+        $active = $this->activeSteps();
+
+        if ($active !== []) {
+            $this->currentStepSlug = $active[0]->getSlug();
+            $this->stepHistory = [$this->currentStepSlug];
         }
     }
 }

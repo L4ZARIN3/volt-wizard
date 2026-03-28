@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace VoltWizard\Concerns;
 
 use Illuminate\Contracts\View\View;
-use VoltWizard\Step;
 
 /**
- * Use this trait if you prefer composing over inheritance.
+ * Composition-based alternative to extending `\VoltWizard\Wizard`.
  *
- * Works with both Livewire\Component and Livewire\Volt\Component:
+ * Use this trait in any Livewire or Volt component when you prefer
+ * composition over inheritance:
  *
  *   new class extends \Livewire\Volt\Component {
  *       use \VoltWizard\Concerns\HasWizard;
@@ -18,12 +18,17 @@ use VoltWizard\Step;
  *       public function steps(): array { return [...]; }
  *       public function onComplete(array $state): void { ... }
  *   };
+ *
+ * Livewire's trait-based `mount` / `hydrate` hooks are registered
+ * automatically via `mountHasWizard()` and `hydrateHasWizard()`.
  */
 trait HasWizard
 {
     use ManagesState;
     use ManagesSteps;
     use ManagesNavigation;
+
+    /* ─── Lifecycle (auto-registered by Livewire) ───────────────────── */
 
     public function mountHasWizard(): void
     {
@@ -33,10 +38,11 @@ trait HasWizard
 
     public function hydrateHasWizard(): void
     {
+        // Reset animation direction so the slide plays only once per request.
         $this->animDirection = '';
     }
 
-    /* ─── Defaults (override as needed) ─────────────────────────────── */
+    /* ─── Configurable labels & options (override as needed) ────────── */
 
     public function wizardTitle(): string
     {
@@ -120,8 +126,17 @@ trait HasWizard
         return config('volt-wizard.completed.restart_label', 'Criar outro');
     }
 
+    /* ─── Render helper ─────────────────────────────────────────────── */
+
     /**
-     * Render the wizard view. Call this from your component's render().
+     * Build the view data and return the wizard Blade view.
+     *
+     * Call from your component's `render()`:
+     *
+     *   public function render(): mixed
+     *   {
+     *       return $this->renderWizard();
+     *   }
      */
     public function renderWizard(): View
     {
