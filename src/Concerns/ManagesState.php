@@ -4,16 +4,24 @@ declare(strict_types=1);
 
 namespace VoltWizard\Concerns;
 
+/**
+ * Wizard state management.
+ *
+ * Provides a key-value store (`$wizardState`) serialized by Livewire
+ * between requests. All operations are instance-scoped, making the
+ * wizard fully Octane-safe — no static or global state is used.
+ */
 trait ManagesState
 {
     /**
-     * All form data collected across steps.
-     * Livewire serializes this between requests — Octane-safe.
+     * Collected form data across all steps.
+     *
+     * @var array<string, mixed>
      */
     public array $wizardState = [];
 
     /**
-     * Set a single value in the wizard state.
+     * Assign a value to a (possibly nested) key.
      */
     public function setState(string $key, mixed $value): void
     {
@@ -21,7 +29,7 @@ trait ManagesState
     }
 
     /**
-     * Get a value from the wizard state.
+     * Read a value, returning `$default` when the key is absent.
      */
     public function getState(string $key, mixed $default = null): mixed
     {
@@ -29,7 +37,7 @@ trait ManagesState
     }
 
     /**
-     * Merge an array into the wizard state.
+     * Shallow-merge an associative array into the state.
      */
     public function mergeState(array $data): void
     {
@@ -37,7 +45,7 @@ trait ManagesState
     }
 
     /**
-     * Remove a key from the wizard state.
+     * Remove a (possibly nested) key from the state.
      */
     public function forgetState(string $key): void
     {
@@ -45,7 +53,7 @@ trait ManagesState
     }
 
     /**
-     * Check if a key exists in the wizard state.
+     * Check whether a key exists and is not null.
      */
     public function hasState(string $key): bool
     {
@@ -53,7 +61,7 @@ trait ManagesState
     }
 
     /**
-     * Reset wizard state to initial values.
+     * Replace the entire state with the values returned by `initialState()`.
      */
     public function resetState(): void
     {
@@ -61,7 +69,16 @@ trait ManagesState
     }
 
     /**
-     * Override this to provide initial state values.
+     * Provide starting values for the wizard state.
+     *
+     * Override this in your concrete wizard class:
+     *
+     *   public function initialState(): array
+     *   {
+     *       return ['name' => '', 'email' => '', 'plan' => null];
+     *   }
+     *
+     * @return array<string, mixed>
      */
     public function initialState(): array
     {

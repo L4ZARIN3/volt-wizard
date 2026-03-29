@@ -4,22 +4,33 @@ declare(strict_types=1);
 
 namespace VoltWizard\Contracts;
 
+/**
+ * Contract that every wizard implementation should satisfy.
+ *
+ * This is optional — the abstract `Wizard` class and the `HasWizard`
+ * trait already implement these methods. Use it when you need to
+ * type-hint against the wizard in service containers or interfaces.
+ */
 interface WizardContract
 {
     /**
-     * Define the wizard steps.
+     * Return the ordered list of steps in this wizard.
      *
      * @return \VoltWizard\Step[]
      */
     public function steps(): array;
 
     /**
-     * Handle wizard completion.
+     * Called when every step has been completed.
+     *
+     * @param  array<string, mixed>  $state
      */
     public function onComplete(array $state): void;
 
     /**
-     * Provide initial state values.
+     * Provide the default (empty) state for the wizard.
+     *
+     * @return array<string, mixed>
      */
     public function initialState(): array;
 }

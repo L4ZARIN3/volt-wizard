@@ -4,41 +4,56 @@ declare(strict_types=1);
 
 namespace VoltWizard\Concerns;
 
+/**
+ * Wizard navigation, validation, completion, and child-component communication.
+ *
+ * Communication flow for component-based steps:
+ *
+ *   Child component (InteractsWithWizard)
+ *       ─dispatch browser event──▶  Alpine listener on wizard.blade.php
+ *       ─filters by wizardId────▶  $wire.call('onStepStateMerged', ...)
+ *
+ * The parent also exposes Livewire `#[On()]` listeners so that view-based
+ * steps (or direct testing) can communicate without the Alpine bridge.
+ */
 trait ManagesNavigation
 {
     /**
-     * Navigation history stack. Serialized by Livewire — Octane-safe.
+     * Ordered slugs the user has visited (enables proper "back" navigation).
+     *
+     * @var list<string>
      */
     public array $stepHistory = [];
 
     /**
-     * Whether the wizard is in a completed state.
+     * Whether the wizard finished successfully.
      */
     public bool $wizardCompleted = false;
 
     /**
-     * Whether an async operation is in progress.
+     * Whether an asynchronous completion handler is running.
      */
     public bool $wizardProcessing = false;
 
     /**
-     * Animation direction hint for the frontend.
+     * Direction hint consumed by Alpine for the slide animation.
+     * Cleared after every Livewire hydration so the animation plays only once.
      */
     public string $animDirection = '';
 
     /**
-     * Whether the current step has been unlocked by a child component.
+     * Unlocked by a child component when its local rules pass.
      *
-     * For component-based steps that manage their own validation,
-     * this flag is set to true when the child emits 'wizard-step-can-proceed'.
-     * It is reset to false on every step change.
+     * For component-based steps that handle their own validation,
+     * this flag determines whether the "Next" button is enabled.
+     * It is reset to `false` on every step change.
      */
     public bool $stepCanProceed = false;
 
-    /* ─── Listeners for step components ─────────────────────────────── */
+    /* ─── Inbound events from child step components ─────────────────── */
 
     /**
-     * Receive a single state update from a step component.
+     * Accept a single key-value state update from a child component.
      */
     #[\Livewire\Attributes\On('wizard-state-updated')]
     public function onStepStateUpdated(string $key, mixed $value): void
@@ -47,7 +62,7 @@ trait ManagesNavigation
     }
 
     /**
-     * Receive merged state from a step component.
+     * Accept a merged state payload from a child component.
      */
     #[\Livewire\Attributes\On('wizard-state-merged')]
     public function onStepStateMerged(array $data): void
@@ -56,8 +71,8 @@ trait ManagesNavigation
     }
 
     /**
-     * A step component signals it's done (e.g. QR scanned).
-     * Auto-advance to the next step.
+     * A child component signals that its step is complete —
+     * automatically advance to the next step.
      */
     #[\Livewire\Attributes\On('wizard-step-completed')]
     public function onStepCompleted(): void
@@ -66,8 +81,8 @@ trait ManagesNavigation
     }
 
     /**
-     * A child component signals that its local rules passed.
-     * Unlocks the "Next" button in the parent wizard.
+     * A child component tells us whether its local validation passed,
+     * controlling the enabled state of the "Next" button.
      */
     #[\Livewire\Attributes\On('wizard-step-can-proceed')]
     public function onStepCanProceed(bool $canProceed = true): void
@@ -75,39 +90,38 @@ trait ManagesNavigation
         $this->stepCanProceed = $canProceed;
     }
 
-    /* ─── Navigation actions ────────────────────────────────────────── */
+    /* ─── Public navigation actions ─────────────────────────────────── */
 
     /**
-     * Check if the current step allows proceeding.
+     * Can the user click "Next" right now?
      *
-     * For component-based steps without wizard-level rules, the child
-     * component controls this via the 'wizard-step-can-proceed' event.
-     * For view-based steps, required fields from the step's rules are checked.
+     * - Component steps without wizard-level rules: defers to `$stepCanProceed`.
+     * - View steps with rules: checks that all required fields have non-empty values.
+     * - Steps with no rules at all: always true.
      */
     public function canProceed(): bool
     {
         $step = $this->currentStep();
 
-        if (! $step) {
+        if ($step === null) {
             return false;
         }
 
-        // Component steps without wizard-level rules: defer to stepCanProceed
-        if ($step->isComponent() && empty($step->getRules())) {
+        // Component-based steps without wizard-level rules delegate to stepCanProceed
+        if ($step->isComponent() && $step->getRules() === []) {
             return $this->stepCanProceed;
         }
 
-        $requiredFields = $step->getRequiredFields();
+        $required = $step->getRequiredFields();
 
-        // No required fields = always can proceed
-        if (empty($requiredFields)) {
+        if ($required === []) {
             return true;
         }
 
-        foreach ($requiredFields as $field) {
-            $value = data_get($this->wizardState, $field);
+        foreach ($required as $field) {
+            $val = data_get($this->wizardState, $field);
 
-            if ($value === null || $value === '' || $value === []) {
+            if ($val === null || $val === '' || $val === []) {
                 return false;
             }
         }
@@ -116,32 +130,31 @@ trait ManagesNavigation
     }
 
     /**
-     * Navigate to the next step.
+     * Move forward: validate → beforeLeave hook → resolve next → go.
+     *
+     * When the current step is the last one, the wizard completes instead.
      */
     public function nextStep(): void
     {
         $current = $this->currentStep();
 
-        if (! $current) {
+        if ($current === null) {
             return;
         }
 
-        // Validate current step
-        if (! $this->validateCurrentStep()) {
+        if (! $this->runStepValidation()) {
             return;
         }
 
-        // Fire beforeLeave hook
         if (! $current->fireBeforeLeave($this->wizardState)) {
             return;
         }
 
-        // Resolve next step
         $nextSlug = $this->resolveNextStepSlug();
 
         if ($nextSlug === null) {
-            // We're at the last step — complete the wizard
-            $this->completeWizard();
+            $this->finishWizard();
+
             return;
         }
 
@@ -149,7 +162,7 @@ trait ManagesNavigation
     }
 
     /**
-     * Navigate to the previous step.
+     * Move backward using the navigation history.
      */
     public function previousStep(): void
     {
@@ -161,49 +174,49 @@ trait ManagesNavigation
 
         $fromSlug = $this->currentStepSlug;
 
-        // Pop the current step from history
         array_pop($this->stepHistory);
 
         $this->currentStepSlug = $prevSlug;
-        $this->animDirection = 'backward';
-        $this->stepCanProceed = false;
+        $this->animDirection   = 'backward';
+        $this->stepCanProceed  = false;
 
-        $step = $this->currentStep();
-        $step?->fireOnEnter($this->wizardState);
+        $this->currentStep()?->fireOnEnter($this->wizardState);
 
         $this->onStepChanged($fromSlug, $prevSlug, 'backward');
         $this->dispatch('wizard-step-changed', slug: $prevSlug, direction: 'backward');
     }
 
     /**
-     * Jump to a specific step by slug (only if reachable from history).
+     * Jump to an arbitrary step by slug.
+     *
+     * The step must exist and satisfy its `showWhen` condition.
      */
     public function goToStep(string $slug, string $direction = 'forward'): void
     {
-        $step = $this->findStep($slug);
+        $target = $this->findStep($slug);
 
-        if (! $step || ! $step->shouldShow($this->wizardState)) {
+        if ($target === null || ! $target->shouldShow($this->wizardState)) {
             return;
         }
 
         $fromSlug = $this->currentStepSlug;
 
         $this->currentStepSlug = $slug;
-        $this->animDirection = $direction;
-        $this->stepCanProceed = false;
+        $this->animDirection   = $direction;
+        $this->stepCanProceed  = false;
 
         if ($direction === 'forward') {
             $this->stepHistory[] = $slug;
         }
 
-        $step->fireOnEnter($this->wizardState);
+        $target->fireOnEnter($this->wizardState);
 
         $this->onStepChanged($fromSlug, $slug, $direction);
         $this->dispatch('wizard-step-changed', slug: $slug, direction: $direction);
     }
 
     /**
-     * Cancel the wizard — resets everything.
+     * Cancel the wizard — runs the `onCancel()` hook, then resets.
      */
     public function cancelWizard(): void
     {
@@ -212,19 +225,19 @@ trait ManagesNavigation
     }
 
     /**
-     * Reset wizard to its initial state.
+     * Hard-reset every piece of wizard state back to initial values.
      */
     public function resetWizard(): void
     {
-        $this->wizardState = $this->initialState();
-        $this->currentStepSlug = '';
-        $this->stepHistory = [];
-        $this->wizardCompleted = false;
+        $this->wizardState      = $this->initialState();
+        $this->currentStepSlug  = '';
+        $this->stepHistory      = [];
+        $this->wizardCompleted  = false;
         $this->wizardProcessing = false;
-        $this->stepCanProceed = false;
-        $this->animDirection = '';
-        $this->resetValidation();
+        $this->stepCanProceed   = false;
+        $this->animDirection    = '';
 
+        $this->resetValidation();
         $this->initializeStep();
 
         $this->dispatch('wizard-reset');
@@ -233,9 +246,9 @@ trait ManagesNavigation
     /* ─── Completion ────────────────────────────────────────────────── */
 
     /**
-     * Complete the wizard.
+     * Run the user-defined completion handler and mark the wizard done.
      */
-    protected function completeWizard(): void
+    protected function finishWizard(): void
     {
         $this->wizardProcessing = true;
 
@@ -246,6 +259,7 @@ trait ManagesNavigation
         } catch (\Throwable $e) {
             $this->addError('wizard', $e->getMessage());
             $this->onError($e);
+
             throw $e;
         } finally {
             $this->wizardProcessing = false;
@@ -255,39 +269,36 @@ trait ManagesNavigation
     /* ─── Validation ────────────────────────────────────────────────── */
 
     /**
-     * Validate the current step's fields.
+     * Validate the current step's fields using Livewire's built-in validation.
      *
-     * For component-based steps without wizard-level rules, validation
-     * is handled by the child component itself — we trust stepCanProceed.
+     * Component steps without wizard-level rules are skipped — their child
+     * component handles validation and communicates via `stepCanProceed`.
      */
-    protected function validateCurrentStep(): bool
+    protected function runStepValidation(): bool
     {
         $step = $this->currentStep();
 
-        if (! $step) {
+        if ($step === null) {
             return true;
         }
 
         $rules = $step->getRules();
 
-        // Component steps without wizard-level rules: child already validated
-        if ($step->isComponent() && empty($rules)) {
+        if ($rules === []) {
             return true;
         }
 
-        if (empty($rules)) {
-            return true;
-        }
+        // Prefix every rule key with "wizardState." so Livewire validates
+        // against the correct public property path.
+        $prefixedRules    = [];
+        $prefixedMessages = [];
 
-        // Prefix rules with "wizardState." for Livewire validation
-        $prefixedRules = [];
         foreach ($rules as $field => $rule) {
             $prefixedRules["wizardState.{$field}"] = $rule;
         }
 
-        $prefixedMessages = [];
-        foreach ($step->getMessages() as $field => $message) {
-            $prefixedMessages["wizardState.{$field}"] = $message;
+        foreach ($step->getMessages() as $field => $msg) {
+            $prefixedMessages["wizardState.{$field}"] = $msg;
         }
 
         $this->validate($prefixedRules, $prefixedMessages);
@@ -295,37 +306,27 @@ trait ManagesNavigation
         return true;
     }
 
-    /* ─── Hooks (override in your wizard) ───────────────────────────── */
+    /* ─── User-overridable hooks ────────────────────────────────────── */
 
     /**
-     * Called when the wizard is completed successfully.
+     * Called once after the wizard completes successfully.
+     *
+     * @param  array<string, mixed>  $state  The full wizard state
      */
-    public function onComplete(array $state): void
-    {
-        // Override this method in your wizard
-    }
+    public function onComplete(array $state): void {}
 
     /**
-     * Called when the wizard is cancelled.
+     * Called when the user cancels the wizard (before reset).
      */
-    public function onCancel(): void
-    {
-        // Override this method in your wizard
-    }
+    public function onCancel(): void {}
 
     /**
-     * Called when an error occurs during completion.
+     * Called when `onComplete()` throws an exception.
      */
-    public function onError(\Throwable $e): void
-    {
-        // Override this method in your wizard
-    }
+    public function onError(\Throwable $e): void {}
 
     /**
-     * Called when a step changes. Useful for analytics.
+     * Called whenever the active step changes. Useful for analytics/logging.
      */
-    public function onStepChanged(string $from, string $to, string $direction): void
-    {
-        // Override this method in your wizard
-    }
+    public function onStepChanged(string $from, string $to, string $direction): void {}
 }
