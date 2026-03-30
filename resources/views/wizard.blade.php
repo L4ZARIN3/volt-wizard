@@ -34,6 +34,12 @@
                  if (detail && detail.wizardId === $wire.id) {
                      $wire.call('onStepCanProceed', detail.canProceed ?? true);
                  }
+             "
+             @wizard-child-go-to-step.window="
+                 const detail = extractDetail($event);
+                 if (detail && detail.wizardId === $wire.id) {
+                     $wire.call('onChildGoToStep', detail.slug);
+                 }
              ">
 
             {{-- Header --}}

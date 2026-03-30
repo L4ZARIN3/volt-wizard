@@ -183,6 +183,24 @@ trait InteractsWithWizard
         );
     }
 
+    /**
+     * Tell the parent wizard to jump to a specific step by slug.
+     *
+     * Useful for navigating to shared steps like error screens,
+     * confirmation pages, or any arbitrary step from within a component step.
+     */
+    public function goToStep(string $slug): void
+    {
+        if ($this->wizardId === '') {
+            return;
+        }
+
+        $this->dispatch('wizard-child-go-to-step',
+            wizardId: $this->wizardId,
+            slug: $slug,
+        );
+    }
+
     /* ─── Internal ──────────────────────────────────────────────────── */
 
     /**

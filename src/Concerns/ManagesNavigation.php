@@ -90,6 +90,15 @@ trait ManagesNavigation
         $this->stepCanProceed = $canProceed;
     }
 
+    /**
+     * A child component requests navigation to a specific step.
+     */
+    #[\Livewire\Attributes\On('wizard-child-go-to-step')]
+    public function onChildGoToStep(string $slug): void
+    {
+        $this->goToStep($slug);
+    }
+
     /* ─── Public navigation actions ─────────────────────────────────── */
 
     /**
