@@ -6,112 +6,92 @@ namespace VoltWizard;
 
 use Closure;
 
-/**
- * Defines a single step in a multi-step wizard.
- *
- * Uses a fluent builder pattern to configure title, view, validation,
- * actions, branching, conditional visibility, and lifecycle hooks.
- *
- * Example:
- *   Step::make('account')
- *       ->title('Account Details')
- *       ->view('account-form')
- *       ->rules(['email' => 'required|email'])
- *       ->actions(back: false);
- */
 class Step
 {
-    private string $label = '';
-    private string $description = '';
-    private ?string $viewName = null;
-    private ?string $componentName = null;
-    private ?string $iconMarkup = null;
-    private array $validationRules = [];
-    private array $validationMessages = [];
-    private array $buttonVisibility = [
-        'next' => true, 'back' => true, 'cancel' => true, 'close' => false,
+    protected string $slug;
+    protected string $title;
+    protected string $description = '';
+    protected ?string $view = null;
+    protected array $rules = [];
+    protected array $messages = [];
+    protected array $actions = [
+        'next'   => true,
+        'back'   => true,
+        'cancel' => true,
+        'close'  => false,
     ];
-    private ?string $fixedNextSlug = null;
-    private ?Closure $dynamicNextResolver = null;
-    private ?Closure $visibilityCondition = null;
-    private ?Closure $beforeLeaveHook = null;
-    private ?Closure $onEnterHook = null;
-    private array $metadata = [];
+    protected ?string $nextStepSlug = null;
+    protected ?Closure $nextStepResolver = null;
+    protected ?Closure $showWhen = null;
+    protected ?Closure $beforeLeave = null;
+    protected ?Closure $onEnter = null;
+    protected ?string $icon = null;
+    protected array $meta = [];
+    protected ?string $component = null;
 
-    public function __construct(
-        private readonly string $slug,
-    ) {}
+    public function __construct(string $slug)
+    {
+        $this->slug = $slug;
+    }
 
-    /**
-     * Named constructor for fluent step creation.
-     */
+    /* ─── Factory ───────────────────────────────────────────────────── */
+
     public static function make(string $slug): static
     {
         return new static($slug);
     }
 
-    /* ─── Builder methods ───────────────────────────────────────────── */
+    /* ─── Fluent setters ────────────────────────────────────────────── */
 
     public function title(string $title): static
     {
-        $this->label = $title;
-
+        $this->title = $title;
         return $this;
     }
 
-    public function description(string $text): static
+    public function description(string $description): static
     {
-        $this->description = $text;
-
+        $this->description = $description;
         return $this;
     }
 
-    public function view(string $name): static
+    public function view(string $view): static
     {
-        $this->viewName = $name;
-
+        $this->view = $view;
         return $this;
     }
 
     /**
-     * Render this step as an independent Livewire/Volt component.
+     * Use a Livewire/Volt component instead of a Blade partial.
+     * The component receives 'wizardState' and 'wizardId' as props.
      *
-     * The component receives `wizardState` and `wizardId` as props
-     * and communicates with the parent through browser events.
+     *   ->component('steps.emulator-connect')
+     *   ->component('App\Livewire\Steps\EmulatorConnect')
      */
-    public function component(string $name): static
+    public function component(string $component): static
     {
-        $this->componentName = $name;
-
+        $this->component = $component;
         return $this;
     }
 
-    public function icon(string $markup): static
+    public function icon(string $icon): static
     {
-        $this->iconMarkup = $markup;
-
+        $this->icon = $icon;
         return $this;
     }
 
     /**
-     * Laravel validation rules checked before leaving this step.
-     *
-     * @param  array<string, mixed>  $rules
-     * @param  array<string, string>  $messages
+     * Validation rules applied when leaving this step via "next".
      */
     public function rules(array $rules, array $messages = []): static
     {
-        $this->validationRules = $rules;
-        $this->validationMessages = $messages;
-
+        $this->rules = $rules;
+        $this->messages = $messages;
         return $this;
     }
 
     /**
-     * Toggle visibility of individual footer buttons.
-     *
-     * Only the parameters you pass will be changed; the rest keep
-     * their defaults (next=true, back=true, cancel=true, close=false).
+     * Configure which action buttons are visible.
      */
     public function actions(
         ?bool $next = null,
@@ -119,82 +99,73 @@ class Step
         ?bool $cancel = null,
         ?bool $close = null,
     ): static {
-        $overrides = array_filter(
-            ['next' => $next, 'back' => $back, 'cancel' => $cancel, 'close' => $close],
-            static fn (mixed $v): bool => $v !== null,
-        );
-        $this->buttonVisibility = array_merge($this->buttonVisibility, $overrides);
-
+        if ($next !== null) $this->actions['next'] = $next;
+        if ($back !== null) $this->actions['back'] = $back;
+        if ($cancel !== null) $this->actions['cancel'] = $cancel;
+        if ($close !== null) $this->actions['close'] = $close;
         return $this;
     }
 
     /**
-     * Hard-wire the slug of the step that follows this one.
+     * Set a fixed next step slug.
      */
     public function nextStep(string $slug): static
     {
-        $this->fixedNextSlug = $slug;
-
+        $this->nextStepSlug = $slug;
         return $this;
     }
 
     /**
-     * Resolve the next step at runtime based on the current wizard state.
+     * Resolve the next step dynamically based on state.
      *
-     * Example:
-     *   ->nextStepUsing(fn (array $s) => $s['plan'] === 'pro' ? 'billing' : 'summary')
+     *   ->nextStepUsing(fn(array $state) => $state['type'] === 'cloud' ? 'cloud-config' : 'emu-config')
      */
     public function nextStepUsing(Closure $resolver): static
     {
-        $this->dynamicNextResolver = $resolver;
-
+        $this->nextStepResolver = $resolver;
         return $this;
     }
 
     /**
-     * Only include this step when the closure returns true.
+     * Only show this step when the condition is met.
      *
-     * Example:
-     *   ->showWhen(fn (array $s) => ($s['role'] ?? '') === 'admin')
+     *   ->showWhen(fn(array $state) => ($state['type'] ?? '') === 'emulator')
      */
     public function showWhen(Closure $condition): static
     {
-        $this->visibilityCondition = $condition;
-
+        $this->showWhen = $condition;
         return $this;
     }
 
     /**
-     * Called before the user leaves this step. Return false to block.
+     * Hook executed before navigating away from this step.
+     * Return false to prevent navigation.
      */
-    public function beforeLeave(Closure $hook): static
+    public function beforeLeave(Closure $callback): static
     {
-        $this->beforeLeaveHook = $hook;
-
+        $this->beforeLeave = $callback;
         return $this;
     }
 
     /**
-     * Called when the user arrives at this step.
+     * Hook executed when entering this step.
      */
-    public function onEnter(Closure $hook): static
+    public function onEnter(Closure $callback): static
     {
-        $this->onEnterHook = $hook;
-
+        $this->onEnter = $callback;
         return $this;
     }
 
     /**
-     * Attach arbitrary key/value metadata (merged on repeated calls).
+     * Arbitrary metadata for use in views.
      */
-    public function meta(array $data): static
+    public function meta(array $meta): static
     {
-        $this->metadata = array_merge($this->metadata, $data);
-
+        $this->meta = array_merge($this->meta, $meta);
         return $this;
     }
 
-    /* ─── Read accessors ────────────────────────────────────────────── */
+    /* ─── Accessors ─────────────────────────────────────────────────── */
 
     public function getSlug(): string
     {
@@ -203,7 +174,7 @@ class Step
 
     public function getTitle(): string
     {
-        return $this->label !== '' ? $this->label : $this->slug;
+        return $this->title ?? $this->slug;
     }
 
     public function getDescription(): string
@@ -213,127 +184,120 @@ class Step
 
     public function getView(): ?string
     {
-        return $this->viewName;
+        return $this->view;
     }
 
     public function getComponent(): ?string
     {
-        return $this->componentName;
+        return $this->component;
     }
 
+    /**
+     * Whether this step renders as an independent Livewire component.
+     */
     public function isComponent(): bool
     {
-        return $this->componentName !== null;
+        return $this->component !== null;
     }
 
     public function getIcon(): ?string
     {
-        return $this->iconMarkup;
+        return $this->icon;
     }
 
     public function getRules(): array
     {
-        return $this->validationRules;
-    }
-
-    public function getMessages(): array
-    {
-        return $this->validationMessages;
-    }
-
-    public function getActions(): array
-    {
-        return $this->buttonVisibility;
+        return $this->rules;
     }
 
     /**
-     * Return all metadata or a single key with optional default.
-     */
-    public function getMeta(?string $key = null, mixed $default = null): mixed
-    {
-        if ($key === null) {
-            return $this->metadata;
-        }
-
-        return $this->metadata[$key] ?? $default;
-    }
-
-    /**
-     * Extract field names whose rules contain "required", "accepted",
-     * or any "required_*" variant.
+     * Get the field names that have a 'required' rule.
      *
-     * @return list<string>
+     * @return string[]
      */
     public function getRequiredFields(): array
     {
-        $fields = [];
+        $required = [];
 
-        foreach ($this->validationRules as $field => $ruleDef) {
-            $parts = is_array($ruleDef) ? $ruleDef : explode('|', $ruleDef);
+        foreach ($this->rules as $field => $rules) {
+            $ruleList = is_string($rules) ? explode('|', $rules) : (array) $rules;
 
-            foreach ($parts as $singleRule) {
-                if (! is_string($singleRule)) {
-                    continue;
-                }
+            foreach ($ruleList as $rule) {
+                $ruleName = is_string($rule) ? $rule : '';
 
-                if ($singleRule === 'required'
-                    || $singleRule === 'accepted'
-                    || str_starts_with($singleRule, 'required_')
+                if (in_array($ruleName, ['required', 'accepted'], true)
+                    || str_starts_with($ruleName, 'required_')
                 ) {
-                    $fields[] = $field;
+                    $required[] = $field;
                     break;
                 }
             }
         }
 
-        return $fields;
+        return $required;
     }
 
-    /* ─── Runtime evaluators ────────────────────────────────────────── */
+    public function getMessages(): array
+    {
+        return $this->messages;
+    }
+
+    public function getActions(): array
+    {
+        return $this->actions;
+    }
+
+    public function getMeta(string $key = null, mixed $default = null): mixed
+    {
+        if ($key === null) return $this->meta;
+        return $this->meta[$key] ?? $default;
+    }
+
+    /* ─── Evaluators ────────────────────────────────────────────────── */
 
     /**
-     * Should this step be included in the active step list?
+     * Determine if this step should be visible given the current state.
      */
     public function shouldShow(array $state): bool
     {
-        if ($this->visibilityCondition === null) {
+        if ($this->showWhen === null) {
             return true;
         }
 
-        return (bool) call_user_func($this->visibilityCondition, $state);
+        return (bool) ($this->showWhen)($state);
     }
 
     /**
-     * Determine which step comes next. Returns null when nothing is configured.
+     * Resolve the next step slug.
      */
     public function resolveNextStep(array $state): ?string
     {
-        if ($this->dynamicNextResolver !== null) {
-            return call_user_func($this->dynamicNextResolver, $state);
+        if ($this->nextStepResolver) {
+            return ($this->nextStepResolver)($state);
         }
 
-        return $this->fixedNextSlug;
+        return $this->nextStepSlug;
     }
 
     /**
-     * Run the beforeLeave hook. Returns true when navigation is allowed.
+     * Execute beforeLeave hook. Returns true if navigation is allowed.
      */
     public function fireBeforeLeave(array $state): bool
     {
-        if ($this->beforeLeaveHook === null) {
+        if ($this->beforeLeave === null) {
             return true;
         }
 
-        return call_user_func($this->beforeLeaveHook, $state) !== false;
+        return ($this->beforeLeave)($state) !== false;
     }
 
     /**
-     * Run the onEnter hook.
+     * Execute onEnter hook.
      */
     public function fireOnEnter(array $state): void
     {
-        if ($this->onEnterHook !== null) {
-            call_user_func($this->onEnterHook, $state);
+        if ($this->onEnter) {
+            ($this->onEnter)($state);
         }
     }
 }
