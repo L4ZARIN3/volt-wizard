@@ -393,9 +393,6 @@ $this->mergeWizardState(['host' => '...', 'port' => 5900]);
 
 // Tell the wizard to auto-advance (e.g. after QR code is scanned)
 $this->completeStep();
-
-// Tell the wizard to jump to a specific step by slug
-$this->goToStep('error-screen');
 ```
 
 ### `->view()` vs `->component()` — quando usar cada um

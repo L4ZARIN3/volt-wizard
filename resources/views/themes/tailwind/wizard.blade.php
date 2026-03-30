@@ -3,37 +3,7 @@
     /** @var \VoltWizard\Step|null $step */
 @endphp
 
-<div class="flex flex-col min-h-0"
-     x-data="{
-         extractDetail(event) {
-             const detail = event.detail;
-             return Array.isArray(detail) ? detail[0] : detail;
-         }
-     }"
-     @wizard-child-state-changed.window="
-         const detail = extractDetail($event);
-         if (detail && detail.wizardId === $wire.id) {
-             $wire.call('onStepStateMerged', detail.state || {});
-         }
-     "
-     @wizard-child-step-completed.window="
-         const detail = extractDetail($event);
-         if (detail && detail.wizardId === $wire.id) {
-             $wire.call('onStepCompleted');
-         }
-     "
-     @wizard-child-can-proceed.window="
-         const detail = extractDetail($event);
-         if (detail && detail.wizardId === $wire.id) {
-             $wire.call('onStepCanProceed', detail.canProceed ?? true);
-         }
-     "
-     @wizard-child-go-to-step.window="
-         const detail = extractDetail($event);
-         if (detail && detail.wizardId === $wire.id) {
-             $wire.call('onChildGoToStep', detail.slug);
-         }
-     ">
+<div class="flex flex-col min-h-0">
     @if ($completed)
         @include('volt-wizard::themes.tailwind.partials.completed')
     @else

@@ -221,14 +221,6 @@ it('advances to next step when wizard-step-completed event is received', functio
         ->assertSet('currentStepSlug', 'step-two');
 });
 
-it('navigates to specific step when wizard-child-go-to-step event is received', function () {
-    Livewire::test(TestWizard::class)
-        ->set('wizardState.name', 'John')
-        ->call('nextStep') // go to step-two
-        ->dispatch('wizard-child-go-to-step', slug: 'step-one')
-        ->assertSet('currentStepSlug', 'step-one');
-});
-
 it('canProceed becomes true after wizard-state-merged fills required fields', function () {
     $component = Livewire::test(TestWizard::class);
     expect($component->instance()->canProceed())->toBeFalse();
